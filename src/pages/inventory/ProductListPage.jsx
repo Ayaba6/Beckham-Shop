@@ -165,6 +165,14 @@ Il disparaîtra du stock et de la caisse. Les ventes passées qui le citent sont
       name: [category.name, phoneLabel(formData)].filter(Boolean).join(' '),
     };
 
+    // Même type + même marque/modèle/série/code = même article : on refuse le doublon
+    const sameName = (p) => p.name?.trim().toLowerCase() === payload.name.trim().toLowerCase();
+    const duplicate = products.find((p) => p.id !== editingProduct?.id && sameName(p));
+    if (duplicate) {
+      alert(`« ${duplicate.name} » existe déjà (stock : ${duplicate.stock_quantity ?? 0}).\nPour ajouter des pièces, utilisez le réapprovisionnement de cet article.`);
+      return;
+    }
+
     if (editingProduct) {
       // Modification
       result = await updateProduct(editingProduct.id, payload);

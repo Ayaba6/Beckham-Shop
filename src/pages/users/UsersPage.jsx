@@ -69,7 +69,8 @@ export default function UsersPage() {
       setCreateError('Numéro de téléphone invalide (8 chiffres minimum).');
       return;
     }
-    if (profiles.some((p) => p.email?.toLowerCase() === loginIdOf(phone))) {
+    // Un compte supprimé (disabled) peut être recréé : la fonction create-user le réactive
+    if (profiles.some((p) => !p.disabled && p.email?.toLowerCase() === loginIdOf(phone))) {
       setCreateError('Un compte existe déjà avec ce numéro.');
       return;
     }

@@ -103,13 +103,29 @@ Deno.serve(async (req) => {
 
   // 4. Numéro d'un compte supprimé (bloqué et masqué) : on le réactive au lieu de refuser,
   // le compte garde son historique de ventes
-  const { data: existing } = await admin
-    .from('profiles')
-    .select('id, disabled')
-    .eq('email', email)
-    .maybeSingle();
-  if (existing?.disabled) {
-    const { error: reactivateError } = await admin.auth.admin.updateUserById(existing.id, {
+  // On cherche dans l'authentification (et non par l'email du profil, qui peut manquer)
+  // shortcut: parcourt les comptes 1000 par 1000, suffisant pour une boutique
+  let existingUser: { id: string; banned_until?: string } | undefined;
+  for (let page = 1; !existingUser; page++) {
+    const { data: list, error: listError } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (listError) return json({ error: `Recherche du compte impossible : ${listError.message}` }, 500);
+    existingUser = list.users.find((u) => (u.email || '').toLowerCase() === email);
+    if (list.users.length < 1000) break;
+  }
+
+  if (existingUser) {
+    const { data: existingProfile } = await admin
+      .from('profiles')
+      .select('full_name, disabled')
+      .eq('id', existingUser.id)
+      .maybeSingle();
+    const banned = !!existingUser.banned_until && new Date(existingUser.banned_until) > new Date();
+    if (existingProfile && !existingProfile.disabled && !banned) {
+      const label = phone ? 'ce numéro' : 'cet email';
+      return json({ error: `Un compte actif existe déjà avec ${label} (${existingProfile.full_name || email}).` }, 409);
+    }
+
+    const { error: reactivateError } = await admin.auth.admin.updateUserById(existingUser.id, {
       password,
       ban_duration: 'none',
       user_metadata: { full_name: fullName },
@@ -118,12 +134,11 @@ Deno.serve(async (req) => {
 
     const { data: profile, error: profileError } = await admin
       .from('profiles')
-      .update({ full_name: fullName || phone || email.split('@')[0], role, disabled: false })
-      .eq('id', existing.id)
+      .upsert({ id: existingUser.id, email, full_name: fullName || phone || email.split('@')[0], role, disabled: false })
       .select()
       .single();
     if (profileError) return json({ error: `Compte réactivé, mais le profil n'a pas pu être mis à jour : ${profileError.message}` }, 500);
-    return json({ profile });
+    return json({ profile, reactivated: true });
   }
 
   // 5. Créer le compte (email confirmé d'office : l'admin remet le mot de passe en main propre)
