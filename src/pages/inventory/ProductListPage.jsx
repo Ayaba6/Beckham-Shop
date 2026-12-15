@@ -14,6 +14,7 @@ import {
 import RestockModal from '../../components/inventory/RestockModal';
 import { useAuth } from '../../context/AuthContext';
 import { useProducts } from '../../hooks/useProducts';
+import { useProfiles } from '../../hooks/useProfiles';
 import { supabase } from '../../config/supabaseClient';
 import { formatCurrency } from '../../utils/formatters';
 import { phoneLabel, phoneName } from '../../utils/constants';
@@ -31,6 +32,9 @@ export default function ProductListPage() {
   const typeOptions = [...new Set([...ACCESSORY_TYPES, ...categories.map((c) => c.name)])];
   const { isAdmin } = useAuth();
   const columnCount = isAdmin ? 7 : 6;
+  const { nameOf } = useProfiles();
+  // Admin uniquement : qui a enregistré l'article (vide pour les articles d'avant supabase/auteur_articles.sql)
+  const authorOf = (product) => (isAdmin ? nameOf(product.created_by) : null);
   // Affichage : le type en titre, le téléphone en dessous (le nom complet les répète tous les deux)
   const titleOf = (product) => product.categories?.name || product.name;
   const phoneOf = (product) =>
@@ -278,6 +282,7 @@ Il disparaîtra du stock et de la caisse. Les ventes passées qui le citent sont
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900">{titleOf(product)}</p>
                       {phoneOf(product) && <p className="text-xs text-indigo-600">{phoneOf(product)}</p>}
+                      {authorOf(product) && <p className="text-xs text-gray-500">Ajouté par {authorOf(product)}</p>}
                     </div>
                     {hasPrice(product) ? (
                       <div className="text-right shrink-0">
@@ -369,6 +374,7 @@ Il disparaîtra du stock et de la caisse. Les ventes passées qui le citent sont
                       <td className="px-6 py-4">
                         <div className="font-semibold text-gray-900">{titleOf(product)}</div>
                         {phoneOf(product) && <div className="text-xs text-indigo-600">{phoneOf(product)}</div>}
+                        {authorOf(product) && <div className="text-xs text-gray-500">Ajouté par {authorOf(product)}</div>}
                       </td>
                       {isAdmin && <td className="px-6 py-4 text-gray-500">{formatCurrency(product.purchase_price)}</td>}
                       <td className="px-6 py-4 font-bold text-gray-900">

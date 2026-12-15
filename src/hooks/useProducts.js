@@ -19,6 +19,7 @@ const PRODUCT_COLUMNS = `
   min_stock_alert,
   is_serialized,
   created_at,
+  created_by,
   categories (
     id,
     name
