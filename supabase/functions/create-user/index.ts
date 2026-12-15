@@ -101,7 +101,32 @@ Deno.serve(async (req) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Téléphone ou email invalide' }, 400);
   if (password.length < 8) return json({ error: 'Le mot de passe doit contenir au moins 8 caractères' }, 400);
 
-  // 4. Créer le compte (email confirmé d'office : l'admin remet le mot de passe en main propre)
+  // 4. Numéro d'un compte supprimé (bloqué et masqué) : on le réactive au lieu de refuser,
+  // le compte garde son historique de ventes
+  const { data: existing } = await admin
+    .from('profiles')
+    .select('id, disabled')
+    .eq('email', email)
+    .maybeSingle();
+  if (existing?.disabled) {
+    const { error: reactivateError } = await admin.auth.admin.updateUserById(existing.id, {
+      password,
+      ban_duration: 'none',
+      user_metadata: { full_name: fullName },
+    });
+    if (reactivateError) return json({ error: `Réactivation impossible : ${reactivateError.message}` }, 400);
+
+    const { data: profile, error: profileError } = await admin
+      .from('profiles')
+      .update({ full_name: fullName || phone || email.split('@')[0], role, disabled: false })
+      .eq('id', existing.id)
+      .select()
+      .single();
+    if (profileError) return json({ error: `Compte réactivé, mais le profil n'a pas pu être mis à jour : ${profileError.message}` }, 500);
+    return json({ profile });
+  }
+
+  // 5. Créer le compte (email confirmé d'office : l'admin remet le mot de passe en main propre)
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email,
     password,
@@ -116,7 +141,7 @@ Deno.serve(async (req) => {
     return json({ error: duplicate ? `Un compte existe déjà avec ${label}` : message }, duplicate ? 409 : 400);
   }
 
-  // 5. Le profil est créé par le déclencheur handle_new_user : on fixe le nom et le rôle
+  // 6. Le profil est créé par le déclencheur handle_new_user : on fixe le nom et le rôle
   const { data: profile, error: profileError } = await admin
     .from('profiles')
     .upsert({

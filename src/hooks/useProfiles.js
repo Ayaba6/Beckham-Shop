@@ -97,7 +97,8 @@ export function useProfiles() {
   const createUser = async ({ phone, password, fullName, role }) => {
     try {
       const data = await callUserFunction({ phone, password, full_name: fullName, role });
-      setProfiles((prev) => [...prev, data.profile]);
+      // Un compte supprimé puis recréé garde le même id : on remplace sa ligne
+      setProfiles((prev) => [...prev.filter((p) => p.id !== data.profile.id), data.profile]);
       return { success: true, data: data.profile };
     } catch (err) {
       console.error('Erreur création utilisateur:', err.message);
