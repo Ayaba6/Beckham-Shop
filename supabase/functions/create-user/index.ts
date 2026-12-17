@@ -34,7 +34,9 @@ Deno.serve(async (req) => {
   // 1. Identifier l'appelant à partir de son jeton de connexion
   const token = (req.headers.get('Authorization') || '').replace('Bearer ', '');
   const { data: caller, error: callerError } = await admin.auth.getUser(token);
-  if (callerError || !caller?.user) return json({ error: 'Non connecté' }, 401);
+  if (callerError || !caller?.user) {
+    return json({ error: `Session administrateur invalide (${callerError?.message || 'aucun jeton'}). Déconnectez-vous puis reconnectez-vous.` }, 401);
+  }
 
   // 2. Vérifier qu'il est administrateur
   const { data: callerProfile } = await admin

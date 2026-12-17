@@ -55,6 +55,11 @@ export function useProfiles() {
 
   // Appel de l'Edge Function create-user (administrateurs uniquement)
   const callUserFunction = async (body) => {
+    // Sans session (expirée, ou remplacée par un autre compte dans le même navigateur),
+    // la fonction recevrait la clé publique et répondrait « non connecté »
+    const { data: auth } = await supabase.auth.getSession();
+    if (!auth.session) throw new Error('Votre session a expiré. Déconnectez-vous puis reconnectez-vous.');
+
     const { data, error } = await supabase.functions.invoke('create-user', { body });
     if (!error) return data;
 
