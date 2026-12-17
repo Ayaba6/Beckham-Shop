@@ -16,6 +16,14 @@ export function AuthProvider({ children }) {
   const [profilesMissing, setProfilesMissing] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Compte supprimé par l'administrateur : on ferme la session ouverte sur cet appareil
+  // (« local » : le serveur refuse déjà ce compte, inutile de le prévenir)
+  const kickOut = useCallback(async () => {
+    setProfile(null);
+    await supabase.auth.signOut({ scope: 'local' });
+    alert("Ce compte a été supprimé. Contactez l'administrateur.");
+  }, []);
+
   // Charger le profil (nom, rôle) de l'utilisateur connecté
   const loadProfile = useCallback(async (user) => {
     if (!user) {
@@ -37,8 +45,27 @@ export function AuthProvider({ children }) {
       return;
     }
     setProfilesMissing(false);
+    if (data?.disabled) return kickOut();
     setProfile(data);
-  }, []);
+  }, [kickOut]);
+
+  // Sur tous les appareils encore connectés : on revérifie le compte toutes les 30 s
+  // et dès que l'application revient au premier plan
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId) return undefined;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const { data } = await supabase.from('profiles').select('disabled').eq('id', userId).maybeSingle();
+      if (data?.disabled) kickOut();
+    };
+    const timer = setInterval(check, 30000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [userId, kickOut]);
 
   useEffect(() => {
     // Récupérer la session existante (stockée par Supabase dans le navigateur)

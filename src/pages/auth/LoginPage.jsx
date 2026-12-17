@@ -35,7 +35,9 @@ export default function LoginPage() {
       setErrorMsg(
         result.error === 'Invalid login credentials'
           ? 'Téléphone ou mot de passe incorrect.'
-          : result.error
+          : /banned/i.test(result.error)
+            ? "Ce compte a été supprimé. Contactez l'administrateur."
+            : result.error
       );
     }
   };
